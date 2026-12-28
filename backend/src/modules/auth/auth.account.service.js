@@ -1,21 +1,11 @@
 import argon2 from "argon2";
 
 import { prisma } from "../../config/prisma.js";
+import { publicUserSelect } from "./auth.user.select.js";
 
 // Password hashing configuration.
 const passwordHashOptions = {
   type: argon2.argon2id,
-};
-
-// Public user fields that are safe to return.
-const publicUserSelect = {
-  id: true,
-  fullName: true,
-  email: true,
-  phoneNumber: true,
-  platformRole: true,
-  isActive: true,
-  createdAt: true,
 };
 
 // Register a new platform user.

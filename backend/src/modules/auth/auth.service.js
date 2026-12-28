@@ -6,6 +6,8 @@ import {
   hashSessionToken,
 } from "./auth.utils.js";
 
+import { publicUserSelect } from "./auth.user.select.js";
+
 // Create a new authenticated session.
 async function createSession(userId) {
   const token = generateSessionToken();
@@ -53,14 +55,7 @@ async function getSessionByToken(token) {
       expiresAt: true,
       revokedAt: true,
       user: {
-        select: {
-          id: true,
-          fullName: true,
-          email: true,
-          phoneNumber: true,
-          platformRole: true,
-          isActive: true,
-        },
+        select: publicUserSelect,
       },
     },
   });
