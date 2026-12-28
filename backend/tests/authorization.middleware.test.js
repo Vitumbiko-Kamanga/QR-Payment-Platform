@@ -199,6 +199,41 @@ test("merchant middleware rejects suspended merchants", () => {
   assert.equal(nextCalled, false);
 });
 
+test("merchant middleware rejects pending merchants even when owner membership is active", () => {
+  const req = createRequest({
+    user: {
+      id: "user-1",
+      platformRole: "CUSTOMER",
+      memberships: [
+        createMembership({
+          role: "OWNER",
+          status: "ACTIVE",
+          merchant: {
+            id: "merchant-1",
+            businessName: "Pending Test Merchant",
+            status: "PENDING",
+          },
+        }),
+      ],
+    },
+  });
+
+  const res = createResponse();
+  let nextCalled = false;
+
+  requireMerchantMembership(["OWNER"])(req, res, () => {
+    nextCalled = true;
+  });
+
+  assert.equal(res.statusCode, 403);
+  assert.equal(res.body.success, false);
+  assert.equal(
+    res.body.message,
+    "This merchant account is not active."
+  );
+  assert.equal(nextCalled, false);
+});
+
 test("merchant middleware rejects users with disallowed roles", () => {
   const req = createRequest();
   const res = createResponse();
