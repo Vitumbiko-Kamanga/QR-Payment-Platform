@@ -9,6 +9,8 @@ import Login from "./pages/auth/Login.jsx";
 import Register from "./pages/auth/Register.jsx";
 import Dashboard from "./pages/dashboard/Dashboard.jsx";
 
+import "./pages/dashboard/Dashboard.css";
+
 function HomeRedirect() {
   const { isAuthenticated, isLoading } = useAuth();
 
