@@ -41,6 +41,22 @@ const merchantApplicationSchema = z
   })
   .strict();
 
+const merchantIdSchema = z
+  .string()
+  .uuid("A valid merchant identifier is required.");
+
+const merchantRejectionSchema = z
+  .object({
+    reason: z
+      .string()
+      .trim()
+      .min(10, "The rejection reason must contain at least 10 characters.")
+      .max(500, "The rejection reason cannot exceed 500 characters."),
+  })
+  .strict();
+
 export {
   merchantApplicationSchema,
+  merchantIdSchema,
+  merchantRejectionSchema,
 };
