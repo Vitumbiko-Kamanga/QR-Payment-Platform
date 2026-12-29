@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 
 import { useAuth } from "../../hooks/useAuth.js";
 import { merchantService } from "../../services/merchant.service.js";
+import ProductManagement from "./ProductManagement.jsx";
 
 function formatDate(value) {
   if (!value) return "Not available";
@@ -624,11 +625,83 @@ function AdminDashboard({
 }
 
 function MerchantDashboard({ memberships, refreshMerchants }) {
+  const [activeSection, setActiveSection] = useState("products");
+
   return (
-    <CustomerDashboard
-      memberships={memberships}
-      refreshMerchants={refreshMerchants}
-    />
+    <div className="workspace-content">
+      <section className="welcome-panel">
+        <div>
+          <span className="eyebrow">MERCHANT WORKSPACE</span>
+          <h1>Manage your business.</h1>
+          <p>
+            Manage your products and merchant accounts from one workspace.
+          </p>
+        </div>
+
+        <div className="welcome-icon" aria-hidden="true">
+          QR
+        </div>
+      </section>
+
+      <div
+        className="merchant-workspace-tabs"
+        role="tablist"
+        aria-label="Merchant workspace sections"
+      >
+        <button
+          type="button"
+          role="tab"
+          id="merchant-products-tab"
+          aria-selected={activeSection === "products"}
+          aria-controls="merchant-products-panel"
+          className={
+            activeSection === "products"
+              ? "primary-button"
+              : "secondary-button"
+          }
+          onClick={() => setActiveSection("products")}
+        >
+          Products
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          id="merchant-accounts-tab"
+          aria-selected={activeSection === "accounts"}
+          aria-controls="merchant-accounts-panel"
+          className={
+            activeSection === "accounts"
+              ? "primary-button"
+              : "secondary-button"
+          }
+          onClick={() => setActiveSection("accounts")}
+        >
+          Merchant accounts
+        </button>
+      </div>
+
+      {activeSection === "products" ? (
+        <section
+          id="merchant-products-panel"
+          role="tabpanel"
+          aria-labelledby="merchant-products-tab"
+        >
+          <ProductManagement memberships={memberships} />
+        </section>
+      ) : (
+        <section
+          id="merchant-accounts-panel"
+          role="tabpanel"
+          aria-labelledby="merchant-accounts-tab"
+        >
+          <CustomerDashboard
+            memberships={memberships}
+            refreshMerchants={refreshMerchants}
+          />
+        </section>
+      )}
+    </div>
   );
 }
 
@@ -645,6 +718,12 @@ function Dashboard() {
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   const isAdmin = user?.platformRole === "PLATFORM_ADMIN";
+
+  const hasActiveMerchant = memberships.some(
+    (membership) =>
+      membership.merchant?.status === "ACTIVE" &&
+      membership.status === "ACTIVE"
+  );
 
   const refreshMerchants = useCallback(async () => {
     const response = await merchantService.getMyMerchants();
@@ -714,7 +793,11 @@ function Dashboard() {
             <div>
               <strong>{user?.fullName || "User"}</strong>
               <span>
-                {isAdmin ? "Platform Administrator" : "Customer Account"}
+                {isAdmin
+                  ? "Platform Administrator"
+                  : hasActiveMerchant
+                    ? "Merchant Account"
+                    : "Customer Account"}
               </span>
             </div>
           </div>
@@ -742,7 +825,9 @@ function Dashboard() {
           <div className="sidebar-note">
             {isAdmin
               ? "Platform administration"
-              : "Customer services"}
+              : hasActiveMerchant
+                ? "Merchant services"
+                : "Customer services"}
           </div>
 
           <div className="sidebar-account">
@@ -783,11 +868,7 @@ function Dashboard() {
               refreshApplications={refreshApplications}
               isLoading={isLoading}
             />
-          ) : !loadError && memberships.some(
-            (membership) =>
-              membership.merchant.status === "ACTIVE" &&
-              membership.status === "ACTIVE"
-          ) ? (
+          ) : !loadError && hasActiveMerchant ? (
             <MerchantDashboard
               memberships={memberships}
               refreshMerchants={refreshMerchants}
