@@ -1,4 +1,5 @@
 import {
+  getCustomerCatalogue,
   getMerchantProducts,
   createProduct,
   updateProduct,
@@ -28,6 +29,23 @@ function getRequestMetadata(req) {
     ipAddress: req.ip,
     userAgent: req.get("user-agent"),
   };
+}
+
+// Retrieve the customer-facing catalogue.
+async function listCustomerCatalogue(req, res, next) {
+  try {
+    const products = await getCustomerCatalogue();
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        products,
+        count: products.length,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
 }
 
 // Retrieve products for the authenticated merchant.
@@ -173,6 +191,7 @@ async function archiveMerchantProduct(req, res, next) {
 }
 
 export {
+  listCustomerCatalogue,
   listMerchantProducts,
   addMerchantProduct,
   editMerchantProduct,
