@@ -1,6 +1,7 @@
 import { Router } from "express";
 
 import {
+  listCustomerCatalogue,
   listMerchantProducts,
   addMerchantProduct,
   editMerchantProduct,
@@ -17,7 +18,14 @@ import {
 
 const productRouter = Router();
 
-// List products: all active merchant membership roles.
+// Customer catalogue: any authenticated user, no merchant membership required.
+productRouter.get(
+  "/catalogue",
+  requireAuth,
+  listCustomerCatalogue
+);
+
+// List products: authenticated merchant members.
 productRouter.get(
   "/merchants/:merchantId",
   requireAuth,
