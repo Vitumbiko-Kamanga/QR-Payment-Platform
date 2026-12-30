@@ -9,6 +9,7 @@ function createServiceError(message, statusCode) {
 const TERMINAL_ORDER_STATUSES = [
   "CANCELLED",
   "EXPIRED",
+  "PARTIALLY_REFUNDED",
   "REFUNDED",
 ];
 
@@ -94,7 +95,7 @@ function validateFulfilmentTransition(
 ) {
   if (TERMINAL_ORDER_STATUSES.includes(orderStatus)) {
     throw createServiceError(
-      "Fulfilment cannot be updated for a cancelled, expired, or refunded order.",
+      "Fulfilment cannot be updated for a cancelled, expired, partially refunded, or refunded order.",
       409
     );
   }
