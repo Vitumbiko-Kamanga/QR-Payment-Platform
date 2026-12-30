@@ -62,6 +62,19 @@ test("rejects fulfilment updates for expired orders", () => {
   );
 });
 
+test("rejects fulfilment updates for partially refunded orders", () => {
+  assert.throws(() =>
+    validateFulfilmentTransition(
+      "NOT_STARTED",
+      "PREPARING",
+      "PARTIALLY_REFUNDED"
+    ),
+    {
+      message: "Fulfilment cannot be updated for a cancelled, expired, partially refunded, or refunded order.",
+    }
+  );
+});
+
 test("rejects fulfilment updates for refunded orders", () => {
   assert.throws(() =>
     validateFulfilmentTransition("NOT_STARTED", "PREPARING", "REFUNDED")
