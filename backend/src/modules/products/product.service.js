@@ -30,6 +30,64 @@ const productSelect = {
   updatedAt: true,
 };
 
+const customerCatalogueSelect = {
+  id: true,
+  merchantId: true,
+  name: true,
+  description: true,
+  sku: true,
+  price: true,
+  stock: true,
+  status: true,
+  createdAt: true,
+  updatedAt: true,
+  merchant: {
+    select: {
+      id: true,
+      businessName: true,
+      slug: true,
+    },
+  },
+};
+
+// Build the visibility rules for the customer-facing catalogue.
+function buildCustomerCatalogueWhere() {
+  return {
+    status: "ACTIVE",
+    merchant: {
+      status: "ACTIVE",
+    },
+    OR: [
+      {
+        stock: null,
+      },
+      {
+        stock: {
+          gt: 0,
+        },
+      },
+    ],
+  };
+}
+
+// Retrieve products available to authenticated customers.
+async function getCustomerCatalogue() {
+  return prisma.product.findMany({
+    where: buildCustomerCatalogueWhere(),
+    orderBy: [
+      {
+        merchant: {
+          businessName: "asc",
+        },
+      },
+      {
+        name: "asc",
+      },
+    ],
+    select: customerCatalogueSelect,
+  });
+}
+
 // Retrieve products belonging to one merchant.
 async function getMerchantProducts(merchantId, includeArchived = false) {
   return prisma.product.findMany({
@@ -226,6 +284,8 @@ async function archiveProduct(
 }
 
 export {
+  getCustomerCatalogue,
+  buildCustomerCatalogueWhere,
   getMerchantProducts,
   createProduct,
   updateProduct,
