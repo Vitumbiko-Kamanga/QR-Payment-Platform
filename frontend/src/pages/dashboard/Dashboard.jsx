@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth.js";
 import { merchantService } from "../../services/merchant.service.js";
 import ProductManagement from "./ProductManagement.jsx";
+import OrderManagement from "./OrderManagement.jsx";
 
 function formatDate(value) {
   if (!value) return "Not available";
@@ -634,7 +635,7 @@ function MerchantDashboard({ memberships, refreshMerchants }) {
           <span className="eyebrow">MERCHANT WORKSPACE</span>
           <h1>Manage your business.</h1>
           <p>
-            Manage your products and merchant accounts from one workspace.
+            Manage your products, orders and merchant accounts from one workspace.
           </p>
         </div>
 
@@ -667,6 +668,22 @@ function MerchantDashboard({ memberships, refreshMerchants }) {
         <button
           type="button"
           role="tab"
+          id="merchant-orders-tab"
+          aria-selected={activeSection === "orders"}
+          aria-controls="merchant-orders-panel"
+          className={
+            activeSection === "orders"
+              ? "primary-button"
+              : "secondary-button"
+          }
+          onClick={() => setActiveSection("orders")}
+        >
+          Orders
+        </button>
+
+        <button
+          type="button"
+          role="tab"
           id="merchant-accounts-tab"
           aria-selected={activeSection === "accounts"}
           aria-controls="merchant-accounts-panel"
@@ -681,7 +698,7 @@ function MerchantDashboard({ memberships, refreshMerchants }) {
         </button>
       </div>
 
-      {activeSection === "products" ? (
+      {activeSection === "products" && (
         <section
           id="merchant-products-panel"
           role="tabpanel"
@@ -689,7 +706,19 @@ function MerchantDashboard({ memberships, refreshMerchants }) {
         >
           <ProductManagement memberships={memberships} />
         </section>
-      ) : (
+      )}
+
+      {activeSection === "orders" && (
+        <section
+          id="merchant-orders-panel"
+          role="tabpanel"
+          aria-labelledby="merchant-orders-tab"
+        >
+          <OrderManagement memberships={memberships} />
+        </section>
+      )}
+
+      {activeSection === "accounts" && (
         <section
           id="merchant-accounts-panel"
           role="tabpanel"
@@ -704,7 +733,6 @@ function MerchantDashboard({ memberships, refreshMerchants }) {
     </div>
   );
 }
-
 function Dashboard() {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
