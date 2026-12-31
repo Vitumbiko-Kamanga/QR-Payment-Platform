@@ -5,6 +5,7 @@ import { useAuth } from "../../hooks/useAuth.js";
 import { merchantService } from "../../services/merchant.service.js";
 import ProductManagement from "./ProductManagement.jsx";
 import OrderManagement from "./OrderManagement.jsx";
+import CustomerCommerce from "../../components/dashboard/CustomerCommerce.jsx";
 
 function formatDate(value) {
   if (!value) return "Not available";
@@ -744,6 +745,7 @@ function Dashboard() {
   const [loadError, setLoadError] = useState("");
   const [logoutError, setLogoutError] = useState("");
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [activeWorkspace, setActiveWorkspace] = useState("customer");
 
   const isAdmin = user?.platformRole === "PLATFORM_ADMIN";
 
@@ -845,11 +847,45 @@ function Dashboard() {
         <aside className="dashboard-sidebar">
           <span className="sidebar-label">WORKSPACE</span>
 
-          <div className="sidebar-link active">
-            <span aria-hidden="true">▦</span>
-            Overview
-          </div>
+          {!isAdmin && (
+            <>
+              <button
+                className={`sidebar-link ${activeWorkspace === "customer" ? "active" : ""}`}
+                type="button"
+                onClick={() => setActiveWorkspace("customer")}
+              >
+                <span aria-hidden="true">▦</span>
+                Shop &amp; My Orders
+              </button>
 
+              {hasActiveMerchant ? (
+                <button
+                  className={`sidebar-link ${activeWorkspace === "merchant" ? "active" : ""}`}
+                  type="button"
+                  onClick={() => setActiveWorkspace("merchant")}
+                >
+                  <span aria-hidden="true">▣</span>
+                  Merchant workspace
+                </button>
+              ) : (
+                <button
+                  className={`sidebar-link ${activeWorkspace === "accounts" ? "active" : ""}`}
+                  type="button"
+                  onClick={() => setActiveWorkspace("accounts")}
+                >
+                  <span aria-hidden="true">▤</span>
+                  Merchant accounts
+                </button>
+              )}
+            </>
+          )}
+
+          {isAdmin && (
+            <div className="sidebar-link active">
+              <span aria-hidden="true">▦</span>
+              Overview
+            </div>
+          )}
           <div className="sidebar-note">
             {isAdmin
               ? "Platform administration"
@@ -896,12 +932,14 @@ function Dashboard() {
               refreshApplications={refreshApplications}
               isLoading={isLoading}
             />
-          ) : !loadError && hasActiveMerchant ? (
+          ) : !loadError && activeWorkspace === "customer" ? (
+            <CustomerCommerce />
+          ) : !loadError && activeWorkspace === "merchant" && hasActiveMerchant ? (
             <MerchantDashboard
               memberships={memberships}
               refreshMerchants={refreshMerchants}
             />
-          ) : !loadError ? (
+          ) : !loadError && activeWorkspace === "accounts" && !hasActiveMerchant ? (
             <CustomerDashboard
               memberships={memberships}
               refreshMerchants={refreshMerchants}
