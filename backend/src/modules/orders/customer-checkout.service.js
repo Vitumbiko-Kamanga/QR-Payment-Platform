@@ -219,13 +219,19 @@ function createCustomerCheckoutService({
                 checkoutExpiresAt,
                 items: {
                   create: group.items.map((item) => ({
-                    merchantId: group.merchantId,
-                    productId: item.product.id,
                     productName: item.product.name,
                     sku: item.product.sku,
                     quantity: item.quantity,
                     unitPrice: item.unitPrice,
                     lineTotal: item.lineTotal,
+                    product: {
+                      connect: {
+                        id_merchantId: {
+                          id: item.product.id,
+                          merchantId: group.merchantId,
+                        },
+                      },
+                    },
                   })),
                 },
               },
@@ -292,6 +298,8 @@ function createCustomerCheckoutService({
         },
         {
           isolationLevel: "Serializable",
+          maxWait: 10000,
+          timeout: 20000,
         }
       );
     } catch (error) {
