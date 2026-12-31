@@ -11,6 +11,10 @@ import {
   getCustomerOrderController,
 } from "./customer-order.controller.js";
 
+import {
+  createCustomerCheckoutController,
+} from "./customer-checkout.controller.js";
+
 import { requireAuth } from "../auth/auth.middleware.js";
 
 import { requireTrustedOrigin } from "../../middleware/origin.middleware.js";
@@ -20,6 +24,14 @@ import {
 } from "../../middleware/authorization.middleware.js";
 
 const orderRouter = Router();
+
+// Create customer orders from the authenticated customer's cart.
+orderRouter.post(
+  "/customer",
+  requireTrustedOrigin,
+  requireAuth,
+  createCustomerCheckoutController
+);
 
 // List authenticated customer's own orders.
 orderRouter.get(
