@@ -18,6 +18,14 @@ const orderService = {
     );
   },
 
+  // Create customer orders from the shopping cart.
+  createCustomerCheckout(items) {
+    return apiRequest("/orders/customer", {
+      method: "POST",
+      body: JSON.stringify({ items }),
+    });
+  },
+
   // Retrieve orders belonging to a merchant.
   getMerchantOrders(merchantId, filters = {}) {
     const queryParams = new URLSearchParams();
