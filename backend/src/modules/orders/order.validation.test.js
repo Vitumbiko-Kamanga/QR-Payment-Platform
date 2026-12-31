@@ -6,10 +6,16 @@ import {
   fulfilmentStatusSchema,
   merchantIdSchema,
   orderIdSchema,
+  customerCheckoutItemSchema,
+  customerCheckoutSchema,
   listMerchantOrdersSchema,
   updateFulfilmentSchema,
 } from "./order.validation.js";
 
+const validProductId = "550e8400-e29b-41d4-a716-446655440000";
+const anotherProductId = "650e8400-e29b-41d4-a716-446655440000";
+
+// Order lifecycle validation.
 test("accepts valid order statuses", () => {
   const statuses = [
     "DRAFT",
@@ -30,6 +36,7 @@ test("rejects invalid order statuses", () => {
   assert.equal(orderStatusSchema.safeParse("INVALID").success, false);
 });
 
+// Fulfilment validation.
 test("accepts valid fulfilment statuses", () => {
   const statuses = [
     "NOT_STARTED",
@@ -50,6 +57,7 @@ test("rejects invalid fulfilment statuses", () => {
   );
 });
 
+// Identifier validation.
 test("accepts valid UUID identifiers", () => {
   const validId = "550e8400-e29b-41d4-a716-446655440000";
 
@@ -62,6 +70,162 @@ test("rejects malformed UUID identifiers", () => {
   assert.equal(orderIdSchema.safeParse("invalid-id").success, false);
 });
 
+// Customer checkout item validation.
+test("accepts a valid customer checkout item", () => {
+  const result = customerCheckoutItemSchema.safeParse({
+    productId: validProductId,
+    quantity: 2,
+  });
+
+  assert.equal(result.success, true);
+});
+
+test("rejects invalid checkout product identifiers", () => {
+  const result = customerCheckoutItemSchema.safeParse({
+    productId: "invalid-id",
+    quantity: 1,
+  });
+
+  assert.equal(result.success, false);
+});
+
+test("rejects checkout quantities below one", () => {
+  for (const quantity of [0, -1]) {
+    assert.equal(
+      customerCheckoutItemSchema.safeParse({
+        productId: validProductId,
+        quantity,
+      }).success,
+      false
+    );
+  }
+});
+
+test("rejects fractional checkout quantities", () => {
+  const result = customerCheckoutItemSchema.safeParse({
+    productId: validProductId,
+    quantity: 1.5,
+  });
+
+  assert.equal(result.success, false);
+});
+
+test("rejects checkout quantities above 99", () => {
+  const result = customerCheckoutItemSchema.safeParse({
+    productId: validProductId,
+    quantity: 100,
+  });
+
+  assert.equal(result.success, false);
+});
+
+test("rejects additional checkout item fields", () => {
+  const result = customerCheckoutItemSchema.safeParse({
+    productId: validProductId,
+    quantity: 1,
+    price: 100,
+  });
+
+  assert.equal(result.success, false);
+});
+
+// Customer checkout request validation.
+test("accepts a valid customer checkout request", () => {
+  const result = customerCheckoutSchema.safeParse({
+    items: [
+      {
+        productId: validProductId,
+        quantity: 2,
+      },
+      {
+        productId: anotherProductId,
+        quantity: 1,
+      },
+    ],
+  });
+
+  assert.equal(result.success, true);
+  assert.equal(result.data.items.length, 2);
+});
+
+test("rejects an empty customer checkout", () => {
+  const result = customerCheckoutSchema.safeParse({
+    items: [],
+  });
+
+  assert.equal(result.success, false);
+});
+
+test("rejects a customer checkout without items", () => {
+  const result = customerCheckoutSchema.safeParse({});
+
+  assert.equal(result.success, false);
+});
+
+test("rejects duplicate products in a checkout", () => {
+  const result = customerCheckoutSchema.safeParse({
+    items: [
+      {
+        productId: validProductId,
+        quantity: 1,
+      },
+      {
+        productId: validProductId,
+        quantity: 2,
+      },
+    ],
+  });
+
+  assert.equal(result.success, false);
+  assert.ok(
+    result.error.issues.some((issue) =>
+      issue.message.includes("Each product can only appear once")
+    )
+  );
+});
+
+test("rejects more than 50 checkout items", () => {
+  const items = Array.from({ length: 51 }, (_, index) => ({
+    productId: `550e8400-e29b-41d4-a716-${String(index).padStart(12, "0")}`,
+    quantity: 1,
+  }));
+
+  const result = customerCheckoutSchema.safeParse({ items });
+
+  assert.equal(result.success, false);
+});
+
+test("rejects client-supplied prices and totals", () => {
+  const result = customerCheckoutSchema.safeParse({
+    items: [
+      {
+        productId: validProductId,
+        quantity: 1,
+        price: 1,
+      },
+    ],
+    total: 1,
+  });
+
+  assert.equal(result.success, false);
+});
+
+test("rejects client-supplied customer and merchant identifiers", () => {
+  const result = customerCheckoutSchema.safeParse({
+    customerId: "customer-a",
+    merchantId: "merchant-a",
+    items: [
+      {
+        productId: validProductId,
+        quantity: 1,
+      },
+    ],
+  });
+
+  assert.equal(result.success, false);
+});
+
+// Merchant order-list validation.
 test("uses default pagination values", () => {
   const result = listMerchantOrdersSchema.safeParse({});
 
@@ -121,6 +285,7 @@ test("rejects unsupported order-list fields", () => {
   assert.equal(result.success, false);
 });
 
+// Fulfilment update validation.
 test("accepts valid fulfilment update requests", () => {
   const result = updateFulfilmentSchema.safeParse({
     fulfilmentStatus: "READY",
