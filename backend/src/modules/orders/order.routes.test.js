@@ -5,6 +5,10 @@ import { orderRouter } from "./order.routes.js";
 import { requireAuth } from "../auth/auth.middleware.js";
 import { requireTrustedOrigin } from "../../middleware/origin.middleware.js";
 
+import {
+  createCustomerCheckoutController,
+} from "./customer-checkout.controller.js";
+
 function findRoute(method, path) {
   const layer = orderRouter.stack.find(
     (entry) =>
@@ -15,6 +19,31 @@ function findRoute(method, path) {
 
   return layer?.route;
 }
+
+test("customer checkout route requires trusted origin and authentication", () => {
+  const route = findRoute("post", "/customer");
+
+  assert.ok(route);
+  assert.equal(route.stack[0].handle, requireTrustedOrigin);
+  assert.equal(route.stack[1].handle, requireAuth);
+  assert.equal(
+    route.stack[2].handle,
+    createCustomerCheckoutController
+  );
+  assert.equal(route.stack.length, 3);
+});
+
+test("customer checkout route does not require merchant membership", () => {
+  const route = findRoute("post", "/customer");
+
+  assert.ok(route);
+
+  const handlers = route.stack.map((layer) => layer.handle);
+
+  assert.equal(handlers.includes(requireAuth), true);
+  assert.equal(handlers.includes(requireTrustedOrigin), true);
+  assert.equal(handlers.length, 3);
+});
 
 test("customer order history route requires authentication", () => {
   const route = findRoute("get", "/customer");
