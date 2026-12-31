@@ -1,6 +1,24 @@
 import { apiRequest } from "./api.js";
 
 const orderService = {
+  // Retrieve orders belonging to the authenticated customer.
+  getCustomerOrders() {
+    return apiRequest("/orders/customer", {
+      method: "GET",
+    });
+  },
+
+  // Retrieve one order belonging to the authenticated customer.
+  getCustomerOrder(orderId) {
+    return apiRequest(
+      `/orders/customer/${encodeURIComponent(orderId)}`,
+      {
+        method: "GET",
+      }
+    );
+  },
+
+  // Retrieve orders belonging to a merchant.
   getMerchantOrders(merchantId, filters = {}) {
     const queryParams = new URLSearchParams();
 
@@ -25,6 +43,7 @@ const orderService = {
     });
   },
 
+  // Retrieve one merchant order.
   getMerchantOrder(merchantId, orderId) {
     return apiRequest(
       `/orders/merchants/${encodeURIComponent(merchantId)}/${encodeURIComponent(orderId)}`,
@@ -34,6 +53,7 @@ const orderService = {
     );
   },
 
+  // Update the fulfilment status of a merchant order.
   updateOrderFulfilment(
     merchantId,
     orderId,
