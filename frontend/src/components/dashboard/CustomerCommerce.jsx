@@ -18,6 +18,16 @@ function formatMoney(value, currency = "MWK") {
   }).format(amount);
 }
 
+function toMinorUnits(value) {
+  const amount = Number(value);
+
+  if (!Number.isFinite(amount)) {
+    return 0;
+  }
+
+  return Math.round(amount * 100);
+}
+
 function formatDate(value) {
   if (!value) return "Not available";
 
@@ -57,6 +67,7 @@ function CustomerCommerce() {
 
   const [products, setProducts] = useState([]);
   const [orders, setOrders] = useState([]);
+  const [cartItems, setCartItems] = useState([]);
 
   const [searchTerm, setSearchTerm] = useState("");
   const [isLoadingProducts, setIsLoadingProducts] = useState(true);
@@ -180,6 +191,161 @@ function CustomerCommerce() {
     });
   }, [products, searchTerm]);
 
+  const cartLines = useMemo(() => {
+    return cartItems.map((cartItem) => {
+      const product = products.find(
+        (entry) => entry.id === cartItem.productId
+      );
+
+      return {
+        ...cartItem,
+        product: product || null,
+      };
+    });
+  }, [cartItems, products]);
+
+  const cartItemCount = useMemo(() => {
+    return cartItems.reduce(
+      (total, item) => total + item.quantity,
+      0
+    );
+  }, [cartItems]);
+
+  const cartGroups = useMemo(() => {
+    const groups = new Map();
+
+    cartLines.forEach((line) => {
+      if (!line.product) return;
+
+      const merchantId =
+        line.product.merchantId ||
+        line.product.merchant?.id ||
+        "unknown-merchant";
+
+      if (!groups.has(merchantId)) {
+        groups.set(merchantId, {
+          merchantId,
+          merchantName:
+            line.product.merchant?.businessName || "QR Pay merchant",
+          items: [],
+          subtotalMinor: 0,
+        });
+      }
+
+      const group = groups.get(merchantId);
+      const lineTotalMinor =
+        toMinorUnits(line.product.price) * line.quantity;
+
+      group.items.push({
+        ...line,
+        lineTotalMinor,
+      });
+
+      group.subtotalMinor += lineTotalMinor;
+    });
+
+    return Array.from(groups.values());
+  }, [cartLines]);
+
+  const cartSubtotalMinor = useMemo(() => {
+    return cartGroups.reduce(
+      (total, group) => total + group.subtotalMinor,
+      0
+    );
+  }, [cartGroups]);
+
+  function handleAddToCart(product) {
+    setCartItems((currentItems) => {
+      const existingItem = currentItems.find(
+        (item) => item.productId === product.id
+      );
+
+      const availableStock =
+        product.stock === null ? null : Number(product.stock);
+
+      if (
+        availableStock !== null &&
+        (!Number.isFinite(availableStock) || availableStock <= 0)
+      ) {
+        return currentItems;
+      }
+
+      if (existingItem) {
+        if (
+          availableStock !== null &&
+          existingItem.quantity >= availableStock
+        ) {
+          return currentItems;
+        }
+
+        return currentItems.map((item) =>
+          item.productId === product.id
+            ? { ...item, quantity: item.quantity + 1 }
+            : item
+        );
+      }
+
+      return [
+        ...currentItems,
+        {
+          productId: product.id,
+          quantity: 1,
+        },
+      ];
+    });
+
+    setActiveSection("shop");
+  }
+
+  function handleIncreaseQuantity(productId) {
+    const product = products.find((entry) => entry.id === productId);
+
+    if (!product) return;
+
+    setCartItems((currentItems) =>
+      currentItems.map((item) => {
+        if (item.productId !== productId) return item;
+
+        if (
+          product.stock !== null &&
+          item.quantity >= Number(product.stock)
+        ) {
+          return item;
+        }
+
+        return {
+          ...item,
+          quantity: item.quantity + 1,
+        };
+      })
+    );
+  }
+
+  function handleDecreaseQuantity(productId) {
+    setCartItems((currentItems) =>
+      currentItems
+        .map((item) => {
+          if (item.productId !== productId) return item;
+
+          return {
+            ...item,
+            quantity: item.quantity - 1,
+          };
+        })
+        .filter((item) => item.quantity > 0)
+    );
+  }
+
+  function handleRemoveFromCart(productId) {
+    setCartItems((currentItems) =>
+      currentItems.filter((item) => item.productId !== productId)
+    );
+  }
+
+  function handleClearCart() {
+    setCartItems([]);
+  }
+
   async function handleOpenOrder(orderId) {
     setSelectedOrder(null);
     setOrderDetailsError("");
@@ -246,7 +412,7 @@ function CustomerCommerce() {
           </div>
         ) : filteredProducts.length === 0 ? (
           <div className="commerce-empty-state">
-            <div className="commerce-empty-icon">⌕</div>
+            <div className="commerce-empty-icon">SHOP</div>
             <h3>
               {products.length === 0
                 ? "No products available yet"
@@ -260,53 +426,306 @@ function CustomerCommerce() {
           </div>
         ) : (
           <div className="customer-product-grid">
-            {filteredProducts.map((product) => (
-              <article className="customer-product-card" key={product.id}>
-                <div className="customer-product-card-top">
-                  <span className="product-category-label">
-                    QR PAY PRODUCT
-                  </span>
-                  <StatusBadge status={product.status} />
-                </div>
+            {filteredProducts.map((product) => {
+              const cartItem = cartItems.find(
+                (item) => item.productId === product.id
+              );
 
-                <div className="customer-product-information">
-                  <h3>{product.name}</h3>
+              const quantityInCart = cartItem?.quantity || 0;
 
-                  <p className="customer-product-description">
-                    {product.description || "No product description provided."}
-                  </p>
+              const isOutOfStock =
+                product.stock !== null && Number(product.stock) <= 0;
 
-                  <div className="customer-product-price">
-                    {formatMoney(product.price)}
+              const hasReachedStockLimit =
+                product.stock !== null &&
+                quantityInCart >= Number(product.stock);
+
+              return (
+                <article className="customer-product-card" key={product.id}>
+                  <div className="customer-product-card-top">
+                    <span className="product-category-label">
+                      QR PAY PRODUCT
+                    </span>
+                    <StatusBadge status={product.status} />
                   </div>
 
-                  <div className="customer-product-meta">
-                    <span>
-                      Merchant:{" "}
-                      <strong>
-                        {product.merchant?.businessName || "QR Pay merchant"}
-                      </strong>
-                    </span>
+                  <div className="customer-product-information">
+                    <h3>{product.name}</h3>
 
-                    <span>
-                      Stock:{" "}
-                      <strong>
-                        {product.stock === null
-                          ? "Not limited"
-                          : `${product.stock} available`}
-                      </strong>
-                    </span>
+                    <p className="customer-product-description">
+                      {product.description ||
+                        "No product description provided."}
+                    </p>
+
+                    <div className="customer-product-price">
+                      {formatMoney(product.price)}
+                    </div>
+
+                    <div className="customer-product-meta">
+                      <span>
+                        Merchant:{" "}
+                        <strong>
+                          {product.merchant?.businessName || "QR Pay merchant"}
+                        </strong>
+                      </span>
+
+                      <span>
+                        Stock:{" "}
+                        <strong>
+                          {product.stock === null
+                            ? "Not limited"
+                            : `${product.stock} available`}
+                        </strong>
+                      </span>
+
+                      {quantityInCart > 0 && (
+                        <span className="product-cart-indicator">
+                          <strong>
+                            {quantityInCart} in your cart
+                          </strong>
+                        </span>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      className="primary-button customer-add-to-cart"
+                      onClick={() => handleAddToCart(product)}
+                      disabled={isOutOfStock || hasReachedStockLimit}
+                    >
+                      {isOutOfStock
+                        ? "Out of stock"
+                        : hasReachedStockLimit
+                          ? "Maximum quantity added"
+                          : quantityInCart > 0
+                            ? "Add another"
+                            : "Add to cart"}
+                    </button>
                   </div>
-                </div>
-              </article>
-            ))}
+                </article>
+              );
+            })}
           </div>
         )}
 
         <p className="commerce-information-note">
-          Product browsing is available. Customer checkout and payment will be
-          connected after the secure order-creation workflow is implemented.
+          Product prices and availability are checked again by QR Pay when you
+          proceed to checkout.
         </p>
+      </section>
+    );
+  }
+
+  function renderCart() {
+    return (
+      <section className="commerce-panel" aria-labelledby="customer-cart-title">
+        <div className="commerce-heading">
+          <div>
+            <span className="eyebrow">YOUR SHOPPING CART</span>
+            <h2 id="customer-cart-title">Review your selected products</h2>
+            <p>
+              Products from different merchants are grouped separately.
+              Each merchant will receive a separate order.
+            </p>
+          </div>
+
+          {cartItems.length > 0 && (
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={handleClearCart}
+            >
+              Clear cart
+            </button>
+          )}
+        </div>
+
+        {cartLines.length === 0 ? (
+          <div className="commerce-empty-state">
+            <div className="commerce-empty-icon">CART</div>
+            <h3>Your cart is empty</h3>
+            <p>
+              Browse the shop and add products before proceeding to checkout.
+            </p>
+            <button
+              type="button"
+              className="primary-button"
+              onClick={() => setActiveSection("shop")}
+            >
+              Browse products
+            </button>
+          </div>
+        ) : (
+          <>
+            {cartLines.some((line) => !line.product) && (
+              <div className="alert alert-error" role="alert">
+                Some products are no longer available in the catalogue.
+                Remove those items before proceeding.
+              </div>
+            )}
+
+            <div className="customer-cart-groups">
+              {cartGroups.map((group) => (
+                <section
+                  className="customer-cart-merchant"
+                  key={group.merchantId}
+                >
+                  <div className="customer-cart-merchant-heading">
+                    <div>
+                      <span className="eyebrow">MERCHANT ORDER</span>
+                      <h3>{group.merchantName}</h3>
+                    </div>
+
+                    <strong>
+                      {formatMoney(group.subtotalMinor / 100)}
+                    </strong>
+                  </div>
+
+                  <div className="customer-cart-items">
+                    {group.items.map((item) => (
+                      <article
+                        className="customer-cart-item"
+                        key={item.productId}
+                      >
+                        <div className="customer-cart-item-information">
+                          <h4>{item.product.name}</h4>
+                          <span>
+                            {formatMoney(item.product.price)} each
+                          </span>
+                          {item.product.stock !== null && (
+                            <span>
+                              {item.product.stock} currently available
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="customer-cart-item-actions">
+                          <div
+                            className="customer-cart-quantity"
+                            aria-label={`Quantity for ${item.product.name}`}
+                          >
+                            <button
+                              type="button"
+                              aria-label={`Decrease ${item.product.name} quantity`}
+                              onClick={() =>
+                                handleDecreaseQuantity(item.productId)
+                              }
+                            >
+                              −
+                            </button>
+
+                            <span aria-live="polite">{item.quantity}</span>
+
+                            <button
+                              type="button"
+                              aria-label={`Increase ${item.product.name} quantity`}
+                              onClick={() =>
+                                handleIncreaseQuantity(item.productId)
+                              }
+                              disabled={
+                                item.product.stock !== null &&
+                                item.quantity >= Number(item.product.stock)
+                              }
+                            >
+                              +
+                            </button>
+                          </div>
+
+                          <strong className="customer-cart-line-total">
+                            {formatMoney(item.lineTotalMinor / 100)}
+                          </strong>
+
+                          <button
+                            type="button"
+                            className="customer-cart-remove"
+                            onClick={() =>
+                              handleRemoveFromCart(item.productId)
+                            }
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+
+                  <div className="customer-cart-merchant-total">
+                    <span>Merchant subtotal</span>
+                    <strong>
+                      {formatMoney(group.subtotalMinor / 100)}
+                    </strong>
+                  </div>
+                </section>
+              ))}
+
+              {cartLines.some((line) => !line.product) && (
+                <section className="customer-cart-merchant">
+                  <div className="customer-cart-merchant-heading">
+                    <div>
+                      <span className="eyebrow">UNAVAILABLE ITEMS</span>
+                      <h3>Products needing attention</h3>
+                    </div>
+                  </div>
+
+                  {cartLines
+                    .filter((line) => !line.product)
+                    .map((item) => (
+                      <div
+                        className="customer-cart-unavailable-item"
+                        key={item.productId}
+                      >
+                        <span>
+                          This product is no longer available.
+                        </span>
+                        <button
+                          type="button"
+                          className="customer-cart-remove"
+                          onClick={() =>
+                            handleRemoveFromCart(item.productId)
+                          }
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    ))}
+                </section>
+              )}
+            </div>
+
+            <div className="customer-cart-summary">
+              <div>
+                <span>Total items</span>
+                <strong>{cartItemCount}</strong>
+              </div>
+
+              <div>
+                <span>Number of merchant orders</span>
+                <strong>{cartGroups.length}</strong>
+              </div>
+
+              <div className="customer-cart-grand-total">
+                <span>Cart total</span>
+                <strong>
+                  {formatMoney(cartSubtotalMinor / 100)}
+                </strong>
+              </div>
+
+              <p>
+                Delivery charges, if applicable, are not included. Final
+                product prices and stock will be verified by the server.
+              </p>
+
+              <button
+                type="button"
+                className="primary-button"
+                onClick={() => setActiveSection("shop")}
+                disabled={cartGroups.length === 0}
+              >
+                Continue shopping
+              </button>
+            </div>
+          </>
+        )}
       </section>
     );
   }
@@ -386,7 +805,7 @@ function CustomerCommerce() {
                 <div>
                   <strong>{item.productName}</strong>
                   <span>
-                    Quantity: {item.quantity} ×{" "}
+                    Quantity: {item.quantity} x{" "}
                     {formatMoney(item.unitPrice, selectedOrder.currency)}
                   </span>
                 </div>
@@ -485,9 +904,9 @@ function CustomerCommerce() {
                 type="button"
                 className="secondary-button"
                 onClick={() => {
-                setIsLoadingOrders(true);
-                loadOrders();
-              }}
+                  setIsLoadingOrders(true);
+                  loadOrders();
+                }}
                 disabled={isLoadingOrders}
               >
                 {isLoadingOrders ? "Refreshing..." : "Refresh orders"}
@@ -507,7 +926,7 @@ function CustomerCommerce() {
               </div>
             ) : orders.length === 0 ? (
               <div className="commerce-empty-state">
-                <div className="commerce-empty-icon">▤</div>
+                <div className="commerce-empty-icon">ORDERS</div>
                 <h3>No orders yet</h3>
                 <p>
                   Orders placed through QR Pay will appear here.
@@ -613,6 +1032,23 @@ function CustomerCommerce() {
         <button
           type="button"
           role="tab"
+          id="customer-cart-tab"
+          aria-selected={activeSection === "cart"}
+          aria-controls="customer-cart-panel"
+          className={
+            activeSection === "cart" ? "primary-button" : "secondary-button"
+          }
+          onClick={() => {
+            setActiveSection("cart");
+            setSelectedOrder(null);
+          }}
+        >
+          Cart ({cartItemCount})
+        </button>
+
+        <button
+          type="button"
+          role="tab"
           id="customer-orders-tab"
           aria-selected={activeSection === "orders"}
           aria-controls="customer-orders-panel"
@@ -636,6 +1072,16 @@ function CustomerCommerce() {
           aria-labelledby="customer-shop-tab"
         >
           {renderShop()}
+        </div>
+      )}
+
+      {activeSection === "cart" && (
+        <div
+          id="customer-cart-panel"
+          role="tabpanel"
+          aria-labelledby="customer-cart-tab"
+        >
+          {renderCart()}
         </div>
       )}
 
