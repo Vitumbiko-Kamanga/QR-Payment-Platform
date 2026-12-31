@@ -29,6 +29,35 @@ const orderIdSchema = z.string().uuid(
   "A valid order identifier is required."
 );
 
+// Validate one item submitted during customer checkout.
+const customerCheckoutItemSchema = z.object({
+  productId: z.string().uuid(
+    "A valid product identifier is required."
+  ),
+
+  quantity: z.number()
+    .int("Quantity must be a whole number.")
+    .min(1, "Quantity must be at least 1.")
+    .max(99, "Quantity cannot exceed 99."),
+}).strict();
+
+// Validate customer checkout requests.
+// Prices, totals, customer IDs and merchant IDs are deliberately excluded.
+const customerCheckoutSchema = z.object({
+  items: z.array(customerCheckoutItemSchema)
+    .min(1, "At least one product is required.")
+    .max(50, "A checkout cannot contain more than 50 items.")
+    .refine(
+      (items) => {
+        const productIds = items.map((item) => item.productId);
+        return new Set(productIds).size === productIds.length;
+      },
+      {
+        message: "Each product can only appear once in the checkout.",
+      }
+    ),
+}).strict();
+
 // Validate order-list filters and pagination.
 const listMerchantOrdersSchema = z.object({
   status: orderStatusSchema.optional(),
@@ -72,6 +101,8 @@ export {
   fulfilmentStatusSchema,
   merchantIdSchema,
   orderIdSchema,
+  customerCheckoutItemSchema,
+  customerCheckoutSchema,
   listMerchantOrdersSchema,
   updateFulfilmentSchema,
 };
