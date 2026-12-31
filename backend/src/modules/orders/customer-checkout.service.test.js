@@ -504,8 +504,10 @@ test("checkout uses serializable transaction isolation", async () => {
   ]);
 
   assert.deepEqual(calls.transactionOptions, {
-    isolationLevel: "Serializable",
-  });
+      isolationLevel: "Serializable",
+      maxWait: 10000,
+      timeout: 20000,
+    });
 });
 
 test("checkout records customer order creation in the audit log", async () => {
