@@ -6,6 +6,11 @@ import {
   updateMerchantOrderFulfilmentController,
 } from "./order.controller.js";
 
+import {
+  listCustomerOrdersController,
+  getCustomerOrderController,
+} from "./customer-order.controller.js";
+
 import { requireAuth } from "../auth/auth.middleware.js";
 
 import { requireTrustedOrigin } from "../../middleware/origin.middleware.js";
@@ -15,6 +20,20 @@ import {
 } from "../../middleware/authorization.middleware.js";
 
 const orderRouter = Router();
+
+// List authenticated customer's own orders.
+orderRouter.get(
+  "/customer",
+  requireAuth,
+  listCustomerOrdersController
+);
+
+// Retrieve one order belonging to the authenticated customer.
+orderRouter.get(
+  "/customer/:orderId",
+  requireAuth,
+  getCustomerOrderController
+);
 
 // List merchant orders: all active merchant membership roles.
 orderRouter.get(
