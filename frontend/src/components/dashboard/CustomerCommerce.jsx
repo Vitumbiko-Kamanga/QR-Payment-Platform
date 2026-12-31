@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { productService } from "../../services/product.service.js";
 import { orderService } from "../../services/order.service.js";
+import "./CustomerCommerce.css";
 
 function formatMoney(value, currency = "MWK") {
   const amount = Number(value);
