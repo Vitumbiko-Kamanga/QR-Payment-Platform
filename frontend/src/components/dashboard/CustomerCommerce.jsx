@@ -72,9 +72,12 @@ function CustomerCommerce() {
   const [searchTerm, setSearchTerm] = useState("");
   const [isLoadingProducts, setIsLoadingProducts] = useState(true);
   const [isLoadingOrders, setIsLoadingOrders] = useState(false);
+  const [isCheckingOut, setIsCheckingOut] = useState(false);
 
   const [productsError, setProductsError] = useState("");
   const [ordersError, setOrdersError] = useState("");
+  const [checkoutError, setCheckoutError] = useState("");
+  const [checkoutSuccess, setCheckoutSuccess] = useState("");
 
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [isLoadingOrderDetails, setIsLoadingOrderDetails] = useState(false);
@@ -255,6 +258,10 @@ function CustomerCommerce() {
   }, [cartGroups]);
 
   function handleAddToCart(product) {
+    if (isCheckingOut) return;
+
+    setCheckoutError("");
+
     setCartItems((currentItems) => {
       const existingItem = currentItems.find(
         (item) => item.productId === product.id
@@ -298,9 +305,13 @@ function CustomerCommerce() {
   }
 
   function handleIncreaseQuantity(productId) {
+    if (isCheckingOut) return;
+
     const product = products.find((entry) => entry.id === productId);
 
     if (!product) return;
+
+    setCheckoutError("");
 
     setCartItems((currentItems) =>
       currentItems.map((item) => {
@@ -322,6 +333,10 @@ function CustomerCommerce() {
   }
 
   function handleDecreaseQuantity(productId) {
+    if (isCheckingOut) return;
+
+    setCheckoutError("");
+
     setCartItems((currentItems) =>
       currentItems
         .map((item) => {
@@ -337,13 +352,117 @@ function CustomerCommerce() {
   }
 
   function handleRemoveFromCart(productId) {
+    if (isCheckingOut) return;
+
+    setCheckoutError("");
+
     setCartItems((currentItems) =>
       currentItems.filter((item) => item.productId !== productId)
     );
   }
 
   function handleClearCart() {
+    if (isCheckingOut) return;
+
     setCartItems([]);
+    setCheckoutError("");
+  }
+
+  async function handleCheckout() {
+    if (isCheckingOut) return;
+
+    setCheckoutError("");
+    setCheckoutSuccess("");
+
+    if (cartItems.length === 0) {
+      setCheckoutError("Your cart is empty.");
+      return;
+    }
+
+    const unavailableItems = cartLines.filter(
+      (line) => !line.product
+    );
+
+    if (unavailableItems.length > 0) {
+      setCheckoutError(
+        "Remove unavailable products from your cart before checkout."
+      );
+      return;
+    }
+
+    if (cartGroups.length === 0) {
+      setCheckoutError(
+        "Your cart does not contain any valid products."
+      );
+      return;
+    }
+
+    const invalidQuantities = cartItems.some(
+      (item) =>
+        !Number.isInteger(item.quantity) ||
+        item.quantity < 1 ||
+        item.quantity > 99
+    );
+
+    if (invalidQuantities) {
+      setCheckoutError(
+        "One or more product quantities are invalid."
+      );
+      return;
+    }
+
+    const checkoutItems = cartItems.map((item) => ({
+      productId: item.productId,
+      quantity: item.quantity,
+    }));
+
+    setIsCheckingOut(true);
+
+    try {
+      const response =
+        await orderService.createCustomerCheckout(checkoutItems);
+
+      const createdOrders = response.data?.orders;
+
+      if (!Array.isArray(createdOrders) || createdOrders.length === 0) {
+        throw new Error(
+          "The server response did not contain the created orders. Refresh your order history before trying checkout again."
+        );
+      }
+
+      setOrders((currentOrders) => [
+        ...createdOrders,
+        ...currentOrders.filter(
+          (existingOrder) =>
+            !createdOrders.some(
+              (createdOrder) => createdOrder.id === existingOrder.id
+            )
+        ),
+      ]);
+
+      setCartItems([]);
+      setSelectedOrder(null);
+      setOrderDetailsError("");
+      setOrdersError("");
+      setIsLoadingOrders(false);
+
+      setCheckoutSuccess(
+        `${createdOrders.length} order${
+          createdOrders.length === 1 ? "" : "s"
+        } created successfully. Your order${
+          createdOrders.length === 1 ? " is" : "s are"
+        } awaiting payment.`
+      );
+
+      setActiveSection("orders");
+    } catch (error) {
+      setCheckoutError(
+        error.message ||
+          "Checkout could not be completed. Please review your cart and try again."
+      );
+    } finally {
+      setIsCheckingOut(false);
+    }
   }
 
   async function handleOpenOrder(orderId) {
@@ -480,9 +599,7 @@ function CustomerCommerce() {
 
                       {quantityInCart > 0 && (
                         <span className="product-cart-indicator">
-                          <strong>
-                            {quantityInCart} in your cart
-                          </strong>
+                          <strong>{quantityInCart} in your cart</strong>
                         </span>
                       )}
                     </div>
@@ -491,7 +608,11 @@ function CustomerCommerce() {
                       type="button"
                       className="primary-button customer-add-to-cart"
                       onClick={() => handleAddToCart(product)}
-                      disabled={isOutOfStock || hasReachedStockLimit}
+                      disabled={
+                        isCheckingOut ||
+                        isOutOfStock ||
+                        hasReachedStockLimit
+                      }
                     >
                       {isOutOfStock
                         ? "Out of stock"
@@ -534,11 +655,18 @@ function CustomerCommerce() {
               type="button"
               className="secondary-button"
               onClick={handleClearCart}
+              disabled={isCheckingOut}
             >
               Clear cart
             </button>
           )}
         </div>
+
+        {checkoutError && (
+          <div className="alert alert-error" role="alert">
+            {checkoutError}
+          </div>
+        )}
 
         {cartLines.length === 0 ? (
           <div className="commerce-empty-state">
@@ -610,8 +738,9 @@ function CustomerCommerce() {
                               onClick={() =>
                                 handleDecreaseQuantity(item.productId)
                               }
+                              disabled={isCheckingOut}
                             >
-                              −
+                              -
                             </button>
 
                             <span aria-live="polite">{item.quantity}</span>
@@ -623,8 +752,9 @@ function CustomerCommerce() {
                                 handleIncreaseQuantity(item.productId)
                               }
                               disabled={
-                                item.product.stock !== null &&
-                                item.quantity >= Number(item.product.stock)
+                                isCheckingOut ||
+                                (item.product.stock !== null &&
+                                  item.quantity >= Number(item.product.stock))
                               }
                             >
                               +
@@ -641,6 +771,7 @@ function CustomerCommerce() {
                             onClick={() =>
                               handleRemoveFromCart(item.productId)
                             }
+                            disabled={isCheckingOut}
                           >
                             Remove
                           </button>
@@ -683,6 +814,7 @@ function CustomerCommerce() {
                           onClick={() =>
                             handleRemoveFromCart(item.productId)
                           }
+                          disabled={isCheckingOut}
                         >
                           Remove
                         </button>
@@ -718,8 +850,23 @@ function CustomerCommerce() {
               <button
                 type="button"
                 className="primary-button"
+                onClick={handleCheckout}
+                disabled={
+                  isCheckingOut ||
+                  cartGroups.length === 0 ||
+                  cartLines.some((line) => !line.product)
+                }
+              >
+                {isCheckingOut
+                  ? "Creating your orders..."
+                  : "Proceed to checkout"}
+              </button>
+
+              <button
+                type="button"
+                className="secondary-button"
                 onClick={() => setActiveSection("shop")}
-                disabled={cartGroups.length === 0}
+                disabled={isCheckingOut}
               >
                 Continue shopping
               </button>
@@ -912,6 +1059,12 @@ function CustomerCommerce() {
                 {isLoadingOrders ? "Refreshing..." : "Refresh orders"}
               </button>
             </div>
+
+            {checkoutSuccess && (
+              <div className="alert alert-success" role="status">
+                {checkoutSuccess}
+              </div>
+            )}
 
             {ordersError && (
               <div className="alert alert-error" role="alert">
